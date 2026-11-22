@@ -1,0 +1,17 @@
+target/
+*.class
+*.log
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# Nunca versionar configuração local (contém o segredo do Spotify)
+config.properties
+
+# Música baixada
+*.mp3
