@@ -7,9 +7,12 @@ O Spotify serve **só para os metadados** (nome, artistas, capa, ordem). O áudi
 YouTube, via [spotdl](https://github.com/spotDL/spotify-downloader) → `yt-dlp` → `ffmpeg`.
 O app não mexe no DRM do Spotify.
 
+![Janela do s2mp3 baixando um álbum: tabela de faixas com status por etapa, painel Saída e log](docs/screenshots/janela.png)
+
 ## O que ele faz
 
-- **Fila de links:** cole vários links (um por linha) e eles são baixados um depois do outro.
+- **Fila de links:** cole vários links (separados por espaço) e eles são baixados um depois
+  do outro.
 - **MP3 320 kbps** com tags ID3 e capa, uma pasta por playlist ou álbum
   (faixas soltas vão para `Avulsas`).
 - **Nomes seguros para FAT32 e rádio de carro:** `01 - Artista - Musica.mp3`, sem acentos
@@ -78,6 +81,17 @@ use `./install.sh --uninstall`. A configuração e as músicas não são apagada
    pode baixar de outro vídeo ou marcar a faixa como certa.
 4. Conecte o pendrive e clique em **Copiar pro pendrive**. Na primeira vez, escolha a pasta
    do pendrive (fica salva). Ejete o pendrive antes de tirar.
+
+A correção de faixas lista as suspeitas e as que falharam. Para cada uma dá para abrir o
+vídeo atual, procurar no YouTube, colar o link certo e baixar de novo (o arquivo mantém o
+número), ou marcar como certa:
+
+![Janela de correção com duas faixas suspeitas e uma que falhou](docs/screenshots/corrigir-faixas.png)
+
+Numa janela estreita, como no tiling do Hyprland, o painel "Saída" e o log descem para
+baixo da tabela e a página rola:
+
+<img src="docs/screenshots/janela-estreita.png" alt="Janela do s2mp3 estreita, com a tabela de faixas ocupando a largura" width="380">
 
 Também dá para baixar sem a janela, pela linha de comando:
 
