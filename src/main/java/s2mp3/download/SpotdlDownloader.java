@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.LinkedHashMap;
@@ -27,6 +28,7 @@ public class SpotdlDownloader implements Downloader {
 
     private final SpotdlCommand command;
     private final Consumer<String> log;
+    private final SpotdlSongCache cache = new SpotdlSongCache();
 
     public SpotdlDownloader(AppConfig config, Consumer<String> log) {
         this("spotdl", config, log);
@@ -48,7 +50,10 @@ public class SpotdlDownloader implements Downloader {
                 throw new DownloadException("O spotdl não conseguiu ler %s (código %d):%n%s"
                         .formatted(spotifyUrl, result.exitCode(), result.tail()));
             }
-            return SpotdlMetadataParser.parse(Files.readString(saveFile));
+            String json = Files.readString(saveFile);
+            TrackList list = SpotdlMetadataParser.parse(json);
+            cache.remember(json);
+            return list;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         } finally {
@@ -58,7 +63,24 @@ public class SpotdlDownloader implements Downloader {
 
     @Override
     public Map<String, Path> downloadAll(List<Track> tracks, Path workDir) {
-        Result result = run(command.download(tracks.stream().map(Track::url).toList()), workDir);
+        SpotdlSongCache.Batch batch = cache.prepare(tracks);
+        Path batchFile = null;
+        Result result;
+        try {
+            // Fora da pasta de trabalho, para não se misturar com os MP3s.
+            List<String> queries = new ArrayList<>();
+            if (batch.saveFile() != null) {
+                batchFile = Files.createTempFile("s2mp3-batch-", ".spotdl");
+                Files.writeString(batchFile, batch.saveFile());
+                queries.add(batchFile.toString());
+            }
+            queries.addAll(batch.urls());
+            result = run(command.download(queries), workDir);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } finally {
+            deleteQuietly(batchFile);
+        }
         if (result.exitCode() != 0) {
             log.accept("spotdl terminou com código %d; conferindo o que foi baixado".formatted(result.exitCode()));
         }

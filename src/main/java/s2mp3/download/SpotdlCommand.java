@@ -29,10 +29,12 @@ final class SpotdlCommand {
     /**
      * Várias faixas numa chamada só: o spotdl leva vários segundos para iniciar.
      * Deve ser executado com o diretório de trabalho apontando para onde os arquivos devem cair.
+     *
+     * @param queries links de faixas e/ou caminhos de arquivos {@code .spotdl}
      */
-    List<String> download(List<String> trackUrls) {
+    List<String> download(List<String> queries) {
         List<String> args = new ArrayList<>(List.of(executable, "download"));
-        args.addAll(trackUrls);
+        args.addAll(queries);
         args.addAll(List.of(
                 "--output", OUTPUT_TEMPLATE,
                 "--format", "mp3",

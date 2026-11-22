@@ -55,6 +55,12 @@ salvo com permissão `600`, porque contém o segredo.
   **com o mesmo número**, para o pendrive não sair da ordem da playlist.
 - O download é feito em lotes de 10 faixas por chamada do spotdl (que demora para
   iniciar); o manifesto é salvo após cada lote.
+- Cada lote vai para o spotdl como um arquivo `.spotdl` com os dados que o `spotdl save`
+  já trouxe, e não como links: com links ele consulta o Spotify de novo (~25 s por lote).
+  Faixa sem esses dados (não deveria acontecer) volta a ir pelo link.
+- Consultar o Spotify é lento (~1 min por link no `save`): o caminho alternativo do
+  spotdl 4.6 se autentica de novo a cada requisição. As letras ficam desligadas
+  (`--lyrics` sem provedor), porque Genius/Musixmatch dão 429/403 e atrasam ainda mais.
 - O número de dígitos é fixado no primeiro download (mínimo 2) e guardado no manifesto.
 
 ### Pastas
