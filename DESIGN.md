@@ -33,6 +33,10 @@ salvo com permissão `600`, porque contém o segredo.
 
 - **Entrada:** links de faixas, playlists e álbuns. Músicas Curtidas ficam de fora.
 - **Saída:** MP3 320 kbps, tags ID3v2.3 com capa, uma pasta por playlist/álbum.
+  Faixas soltas vão para a pasta `Avulsas`.
+- Artistas na tag separados por `, ` (`--id3-separator`), em vez do `/` padrão do spotdl.
+- O spotdl baixa para uma pasta temporária com o nome `{track-id}.mp3`, dentro da
+  pasta de destino, e o Java renomeia para o padrão abaixo (move atômico, no mesmo disco).
 - **Nome do arquivo:** `01 - Artista - Musica.mp3`
   - sem acentos e sem os caracteres proibidos no FAT32 (`: ? " * < > | /` …);
   - os acentos continuam nas tags ID3.
