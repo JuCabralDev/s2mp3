@@ -6,18 +6,26 @@ import s2mp3.config.ConfigStore;
 import s2mp3.download.SpotdlDownloader;
 import s2mp3.library.ImportResult;
 import s2mp3.library.LibraryImporter;
+import s2mp3.ui.App;
 
 import java.util.Optional;
 
-/** Ponto de entrada provisório (linha de comando) até a interface Swing da etapa 5. */
+/**
+ * Sem argumentos abre a janela. Com um link, baixa pela linha de comando (útil para testar
+ * sem interface).
+ */
 public final class Main {
 
     private Main() {
     }
 
     public static void main(String[] args) {
+        if (args.length == 0) {
+            App.start();
+            return;
+        }
         if (args.length != 1) {
-            System.err.println("Uso: s2mp3 <link de faixa, álbum ou playlist do Spotify>");
+            System.err.println("Uso: s2mp3 [link de faixa, álbum ou playlist do Spotify]");
             System.exit(2);
         }
 

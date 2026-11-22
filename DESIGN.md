@@ -110,6 +110,15 @@ Janela Swing com visual de terminal: fundo escuro, fonte monoespaçada, campo pa
 link, botões "Baixar" e "Copiar pro pendrive" e um log rolando. Os downloads rodam
 em segundo plano (`SwingWorker`) para a tela não travar.
 
+- **Cores:** do tema atual do Omarchy (`~/.local/state/omarchy/current/theme/colors.toml`,
+  lido ao abrir); sem o arquivo, um tema escuro fixo. No log: verde = pronto,
+  amarelo = suspeita, vermelho = erro, apagado = saída do spotdl.
+- **Fila:** o campo aceita vários links (um por linha ou separados por espaço), baixados
+  um depois do outro. Repetidos são descartados e inválidos recusados antes de começar;
+  um link que dá erro não interrompe os outros. Ctrl+Enter baixa.
+- Fechar no meio do download pede confirmação e encerra o spotdl junto.
+- Sem argumentos abre a janela; `s2mp3 <link>` baixa pela linha de comando.
+
 ## Testes
 
 TDD com JUnit 5 na lógica central: nomes de arquivo, numeração, comparação com o

@@ -78,8 +78,8 @@ public class ConfigStore {
             throw new InvalidConfigException("Faltando em %s: %s".formatted(file, String.join(", ", missing)));
         }
 
-        Path libraryDir = optional(props, LIBRARY_DIR).map(this::expand).orElse(home.resolve("Music/carro"));
-        Optional<Path> usbDir = optional(props, USB_DIR).map(this::expand);
+        Path libraryDir = optional(props, LIBRARY_DIR).map(p -> expand(p, home)).orElse(defaultLibrary(home));
+        Optional<Path> usbDir = optional(props, USB_DIR).map(p -> expand(p, home));
 
         return Optional.of(new AppConfig(clientId, clientSecret, libraryDir, usbDir));
     }
@@ -119,7 +119,12 @@ public class ConfigStore {
         return Optional.ofNullable(props.getProperty(key)).map(String::strip).filter(v -> !v.isEmpty());
     }
 
-    private Path expand(String path) {
+    static Path defaultLibrary(Path home) {
+        return home.resolve("Music/carro");
+    }
+
+    /** Expande {@code ~} para o home do usuário. */
+    static Path expand(String path, Path home) {
         if (path.equals("~")) {
             return home;
         }
