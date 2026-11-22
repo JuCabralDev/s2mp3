@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -304,6 +305,11 @@ class LibraryImporterTest {
         final List<String> fetched = new ArrayList<>();
         final List<String> downloaded = new ArrayList<>();
         final List<Integer> batchSizes = new ArrayList<>();
+
+        @Override
+        public Optional<Path> downloadFromVideo(String trackId, String videoUrl, Path workDir) {
+            throw new UnsupportedOperationException("não usado pelo LibraryImporter");
+        }
 
         @Override
         public TrackList fetch(String spotifyUrl) {

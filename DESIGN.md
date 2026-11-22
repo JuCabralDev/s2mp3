@@ -104,6 +104,21 @@ link do vídeo). O `suspeitas.txt` da pasta é reescrito a partir do manifesto a
 execução: mostra as suspeitas de todas as execuções, menos as de arquivos já apagados,
 e some quando não há nenhuma. A correção é manual: você cola o link certo do YouTube.
 
+### Correção manual
+
+O botão "Corrigir faixas (N)" lista as faixas suspeitas e as que falharam (ex.: vídeo com
+restrição de idade), de todas as pastas. Para cada uma dá para abrir o vídeo atual,
+procurar no YouTube (busca com artista e música) e:
+
+- **Baixar deste vídeo:** o spotdl baixa com a consulta `"<vídeo>|<faixa no Spotify>"`
+  (áudio do vídeo, tags e capa do Spotify). O arquivo é substituído com o **mesmo número
+  e nome**; faixa que tinha falhado ganha o arquivo com o número que estava reservado.
+  O vídeo escolhido à mão não é conferido de novo: a suspeita some.
+- **Está certa:** tira a suspeita sem baixar nada (alarme falso).
+
+Os dois atualizam o manifesto e o `suspeitas.txt`. Como o arquivo trocado tem outro
+tamanho, a próxima cópia para o pendrive regrava a partir dele, mantendo a ordem.
+
 ## Pendrive
 
 - FAT32. O caminho é escolhido uma vez (janela de seleção) e salvo na configuração.

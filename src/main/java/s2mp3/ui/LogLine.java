@@ -22,7 +22,8 @@ public final class LogLine {
         if (lower.contains("falhou:") || line.startsWith("Erro")) {
             return Kind.ERROR;
         }
-        if (line.startsWith("Pronto:") || line.startsWith("Copiado:")) {
+        if (line.startsWith("Pronto:") || line.startsWith("Copiado:") || line.startsWith("Corrigida:")
+                || line.startsWith("Marcada como certa:")) {
             return Kind.SUCCESS;
         }
         if (line.startsWith("Buscando no Spotify") || line.startsWith("Concluído") || line.startsWith("──")) {

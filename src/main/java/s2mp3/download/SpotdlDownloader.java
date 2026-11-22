@@ -16,6 +16,7 @@ import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -93,6 +94,19 @@ public class SpotdlDownloader implements Downloader {
             }
         }
         return files;
+    }
+
+    @Override
+    public Optional<Path> downloadFromVideo(String trackId, String videoUrl, Path workDir) {
+        // Formato do spotdl: áudio do primeiro link, metadados (tags, capa) do segundo.
+        String query = videoUrl + "|https://open.spotify.com/track/" + trackId;
+        Result result = run(command.download(List.of(query)), workDir);
+        Path file = workDir.resolve(trackId + ".mp3");
+        if (Files.exists(file)) {
+            return Optional.of(file);
+        }
+        log.accept("spotdl terminou com código %d sem baixar o vídeo".formatted(result.exitCode()));
+        return Optional.empty();
     }
 
     private record Result(int exitCode, String tail) {

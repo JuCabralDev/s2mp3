@@ -6,6 +6,7 @@ import s2mp3.config.ConfigStore;
 import s2mp3.config.InvalidConfigException;
 import s2mp3.download.SpotdlDownloader;
 import s2mp3.library.LibraryImporter;
+import s2mp3.library.TrackFixer;
 
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -57,8 +58,10 @@ public final class App {
         }
 
         AppConfig cfg = config.get();
-        new MainWindow(theme, font, cfg, store, (appLog, toolLog) -> new LibraryImporter(
-                new SpotdlDownloader(cfg, toolLog), new MediaInspector(appLog), cfg.libraryDir(), appLog))
+        new MainWindow(theme, font, cfg, store,
+                (appLog, toolLog) -> new LibraryImporter(
+                        new SpotdlDownloader(cfg, toolLog), new MediaInspector(appLog), cfg.libraryDir(), appLog),
+                (appLog, toolLog) -> new TrackFixer(new SpotdlDownloader(cfg, toolLog), appLog))
                 .setVisible(true);
     }
 

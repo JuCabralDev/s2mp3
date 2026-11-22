@@ -3,6 +3,8 @@ package s2mp3.ui;
 import s2mp3.config.AppConfig;
 import s2mp3.config.ConfigStore;
 import s2mp3.library.LibraryImporter;
+import s2mp3.library.LibraryProblems;
+import s2mp3.library.TrackFixer;
 import s2mp3.usb.UsbCopier;
 import s2mp3.usb.UsbException;
 import s2mp3.usb.UsbPlanner;
@@ -45,11 +47,19 @@ final class MainWindow extends JFrame {
         LibraryImporter create(Consumer<String> appLog, Consumer<String> toolLog);
     }
 
+    /** Idem, para a correção manual de faixas. */
+    interface FixerFactory {
+        TrackFixer create(Consumer<String> appLog, Consumer<String> toolLog);
+    }
+
     private final Theme theme;
+    private final Font font;
     private final ConfigStore store;
     private final ImporterFactory importerFactory;
+    private final FixerFactory fixerFactory;
     private final JTextArea links;
     private final JButton download;
+    private final JButton fix;
     private final JButton copy;
     private final JButton changeUsb;
     private final JLabel usbLabel;
@@ -57,12 +67,15 @@ final class MainWindow extends JFrame {
     private AppConfig config;
     private LogWorker running;
 
-    MainWindow(Theme theme, Font font, AppConfig config, ConfigStore store, ImporterFactory importerFactory) {
+    MainWindow(Theme theme, Font font, AppConfig config, ConfigStore store,
+               ImporterFactory importerFactory, FixerFactory fixerFactory) {
         super("s2mp3");
         this.theme = theme;
+        this.font = font;
         this.config = config;
         this.store = store;
         this.importerFactory = importerFactory;
+        this.fixerFactory = fixerFactory;
 
         links = new JTextArea(4, 60);
         links.setFont(font);
@@ -84,6 +97,9 @@ final class MainWindow extends JFrame {
 
         download = button("Baixar", font, theme.accent(), theme.darkBackground());
         download.addActionListener(e -> startDownload());
+        fix = button("Corrigir faixas", font, theme.selection(), theme.foreground());
+        fix.setToolTipText("Faixas suspeitas de vídeo errado e as que falharam");
+        fix.addActionListener(e -> startFix());
         copy = button("Copiar pro pendrive", font, theme.selection(), theme.foreground());
         copy.addActionListener(e -> startCopy());
         changeUsb = button("Trocar pendrive", font.deriveFont(font.getSize2D() - 1f), theme.background(), theme.muted());
@@ -104,17 +120,24 @@ final class MainWindow extends JFrame {
         buttons.setLayout(new BoxLayout(buttons, BoxLayout.X_AXIS));
         buttons.add(download);
         buttons.add(Box.createHorizontalStrut(8));
+        buttons.add(fix);
+        buttons.add(Box.createHorizontalStrut(8));
         buttons.add(copy);
         buttons.add(Box.createHorizontalStrut(4));
         buttons.add(changeUsb);
         buttons.add(Box.createHorizontalGlue());
-        buttons.add(usbLabel);
+
+        // Linha própria: ao lado dos botões não cabe numa janela estreita.
+        JPanel actions = new JPanel(new BorderLayout(0, 4));
+        actions.setOpaque(false);
+        actions.add(buttons, BorderLayout.NORTH);
+        actions.add(usbLabel, BorderLayout.SOUTH);
 
         JPanel top = new JPanel(new BorderLayout(0, 8));
         top.setOpaque(false);
         top.add(hint, BorderLayout.NORTH);
         top.add(scroll(links), BorderLayout.CENTER);
-        top.add(buttons, BorderLayout.SOUTH);
+        top.add(actions, BorderLayout.SOUTH);
 
         JPanel root = new JPanel(new BorderLayout(0, 12));
         root.setBackground(theme.background());
@@ -136,6 +159,36 @@ final class MainWindow extends JFrame {
         });
 
         log.append("Pronto para baixar.", LogLine.Kind.MUTED);
+        refreshFixCount();
+    }
+
+    private void startFix() {
+        if (running != null) {
+            return;
+        }
+        // "Está certa" roda direto na janela (é instantâneo), com o log escrevendo aqui mesmo.
+        TrackFixer quick = fixerFactory.create(text -> log.append(text, LogLine.app(text)),
+                text -> log.append(text, LogLine.tool(text)));
+        Optional<FixDialog.Request> request = new FixDialog(this, theme, font, config.libraryDir(), quick).ask();
+        refreshFixCount();
+        request.ifPresent(r -> run("Corrigindo…", fix, (appLog, toolLog) -> {
+            try {
+                fixerFactory.create(appLog, toolLog).fix(r.problem().folder(), r.problem().entry().id(), r.videoLink());
+            } catch (IllegalArgumentException e) {
+                appLog.accept("Erro: " + e.getMessage());
+            }
+        }));
+    }
+
+    /** Mostra no botão quantas faixas precisam de atenção. */
+    private void refreshFixCount() {
+        int count;
+        try {
+            count = LibraryProblems.find(config.libraryDir()).size();
+        } catch (RuntimeException e) {
+            count = 0; // biblioteca ilegível: o botão só não mostra o número
+        }
+        fix.setText(count == 0 ? "Corrigir faixas" : "Corrigir faixas (%d)".formatted(count));
     }
 
     private void startDownload() {
@@ -227,6 +280,7 @@ final class MainWindow extends JFrame {
         running = new LogWorker(job, lines -> lines.forEach(l -> log.append(l.text(), l.kind())), () -> {
             running = null;
             setBusy(false, busyButton, idleText);
+            refreshFixCount(); // download e correção mudam a contagem
         });
         running.execute();
     }
@@ -234,6 +288,7 @@ final class MainWindow extends JFrame {
     /** Uma tarefa por vez: copiar no meio de um download levaria arquivos pela metade. */
     private void setBusy(boolean busy, JButton busyButton, String text) {
         download.setEnabled(!busy);
+        fix.setEnabled(!busy);
         copy.setEnabled(!busy);
         changeUsb.setEnabled(!busy);
         links.setEnabled(!busy);

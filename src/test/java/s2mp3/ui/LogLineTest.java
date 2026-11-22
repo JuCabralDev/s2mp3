@@ -14,9 +14,11 @@ class LogLineTest {
         assertEquals(SUCCESS, LogLine.app("Pronto: 01 - Elis Regina - Aguas De Marco.mp3"));
     }
 
-    @Test
-    void fileCopiedToTheUsbIsSuccess() {
-        assertEquals(SUCCESS, LogLine.app("Copiado: Rock/01 - A - Um.mp3"));
+    @ParameterizedTest
+    @ValueSource(strings = {"Copiado: Rock/01 - A - Um.mp3", "Corrigida: 02 - B - Dois.mp3",
+            "Marcada como certa: 02 - B - Dois.mp3"})
+    void copiedAndFixedTracksAreSuccess(String line) {
+        assertEquals(SUCCESS, LogLine.app(line));
     }
 
     @ParameterizedTest

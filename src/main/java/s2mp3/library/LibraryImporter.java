@@ -29,8 +29,8 @@ public class LibraryImporter {
 
     static final String AVULSAS = "Avulsas";
     static final String AVULSAS_SOURCE = "avulsas";
-    static final String SUSPECTS_FILE = "suspeitas.txt";
-    private static final String TEMP_PREFIX = ".s2mp3-";
+    static final String SUSPECTS_FILE = SuspectsReport.FILE_NAME;
+    static final String TEMP_PREFIX = ".s2mp3-";
     private static final int DEFAULT_BATCH_SIZE = 10;
 
     private final Downloader downloader;
@@ -84,7 +84,7 @@ public class LibraryImporter {
             ManifestStore.save(folder, manifest); // progresso salvo: se cair no meio, recomeça daqui
         }
 
-        writeSuspectsReport(folder, manifest);
+        SuspectsReport.write(folder, manifest);
 
         log.accept("Concluído: %d baixadas, %d falharam".formatted(downloaded.size(), failed.size()));
         failed.forEach(t -> log.accept("  falhou: %s - %s".formatted(String.join(", ", t.artists()), t.title())));
@@ -155,36 +155,6 @@ public class LibraryImporter {
         return folder;
     }
 
-    /**
-     * Reescreve o relatório a partir do manifesto: lista as suspeitas de todas as execuções,
-     * menos as de arquivos que você já apagou. Sem suspeitas, o arquivo some.
-     */
-    private static void writeSuspectsReport(Path folder, Manifest manifest) {
-        List<Manifest.Entry> suspects = manifest.tracks().stream()
-                .filter(e -> !e.pending() && !e.suspicions().isEmpty())
-                .filter(e -> Files.exists(folder.resolve(e.file())))
-                .toList();
-        Path report = folder.resolve(SUSPECTS_FILE);
-        try {
-            if (suspects.isEmpty()) {
-                Files.deleteIfExists(report);
-                return;
-            }
-            StringBuilder text = new StringBuilder(
-                    "Faixas que podem ter vindo do vídeo errado (ao vivo, remix, cover...). Confira ouvindo.\n");
-            for (Manifest.Entry e : suspects) {
-                text.append('\n').append(e.file()).append('\n');
-                e.suspicions().forEach(reason -> text.append("  - ").append(reason).append('\n'));
-                if (e.video() != null) {
-                    text.append("  vídeo: ").append(e.video()).append('\n');
-                }
-            }
-            Files.writeString(report, text);
-        } catch (IOException ex) {
-            throw new UncheckedIOException("Não consegui gravar " + report, ex);
-        }
-    }
-
     private static Optional<String> albumArtist(TrackList list) {
         return list.tracks().stream().map(Track::albumArtist).filter(a -> a != null && !a.isBlank()).findFirst();
     }
@@ -208,7 +178,7 @@ public class LibraryImporter {
         }
     }
 
-    private static void deleteRecursively(Path dir) {
+    static void deleteRecursively(Path dir) {
         if (dir == null || Files.notExists(dir)) {
             return;
         }

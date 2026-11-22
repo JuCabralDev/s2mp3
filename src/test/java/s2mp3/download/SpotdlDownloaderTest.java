@@ -40,6 +40,9 @@ class SpotdlDownloaderTest {
             shift
             for q in "$@"; do
               case "$q" in
+                *"|"*)
+                  id=${q##*/track/}
+                  [ "$id" != falha ] && echo audio > "$id.mp3" ;;
                 *.spotdl)
                   cp "$q" "$dir/batch.json"
                   for id in $(grep -o '"song_id":"[^"]*"' "$q" | cut -d'"' -f4); do echo audio > "$id.mp3"; done ;;
@@ -77,6 +80,23 @@ class SpotdlDownloaderTest {
         assertFalse(downloadCall.contains("open.spotify.com/track"), "não devia passar links: " + downloadCall);
         String batch = Files.readString(tools.resolve("batch.json"));
         assertTrue(batch.contains("\"cover_url\":\"https://i/b.jpg\""), "JSON original intacto: " + batch);
+    }
+
+    @Test
+    void downloadFromAChosenVideoKeepsTheSpotifyMetadata() throws IOException {
+        Optional<Path> file = downloader.downloadFromVideo("a", "https://www.youtube.com/watch?v=3dVe9WiZa2c", workDir);
+
+        assertEquals(Optional.of(workDir.resolve("a.mp3")), file);
+        String call = Files.readAllLines(tools.resolve("calls.txt")).getFirst();
+        assertTrue(call.startsWith("download https://www.youtube.com/watch?v=3dVe9WiZa2c|https://open.spotify.com/track/a "),
+                call);
+        assertTrue(call.contains("--bitrate 320k"), "mesmas opções do download normal: " + call);
+    }
+
+    @Test
+    void videoThatCouldNotBeDownloadedIsEmpty() {
+        assertEquals(Optional.empty(),
+                downloader.downloadFromVideo("falha", "https://www.youtube.com/watch?v=3dVe9WiZa2c", workDir));
     }
 
     @Test
