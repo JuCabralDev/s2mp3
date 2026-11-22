@@ -49,6 +49,34 @@ salvo com permissão `600`, porque contém o segredo.
 - Fluxo: `spotdl save` gera a lista da playlist (ID, duração…) → compara com o
   manifesto → baixa só o que falta, uma faixa por vez, com o próximo número livre.
 - Ao rodar de novo, baixa **só as faixas novas**. Nada é apagado automaticamente.
+- Faixa que você apagou à mão continua no manifesto e **não volta** a ser baixada.
+- O número de cada faixa nova é reservado no manifesto **antes** do download (entrada
+  sem `file`). Faixa que falhou fica pendente e é tentada de novo na próxima vez
+  **com o mesmo número**, para o pendrive não sair da ordem da playlist.
+- O download é feito em lotes de 10 faixas por chamada do spotdl (que demora para
+  iniciar); o manifesto é salvo após cada lote.
+- O número de dígitos é fixado no primeiro download (mínimo 2) e guardado no manifesto.
+
+### Pastas
+
+- Playlist: nome da playlist. Álbum: `Artista - Album`. Faixa solta: `Avulsas`.
+- Nomes de pasta e arquivo perdem acentos **e emojis/símbolos** (rádios mostram lixo).
+- Se o nome some inteiro (ex.: playlist chamada só `🍑`), a pasta vira
+  `Playlist <6 primeiros caracteres do id>` (ou `Artista - Album <id>` para álbum).
+- Se outra playlist com o mesmo nome já ocupa a pasta, a nova vai para
+  `Nome - <6 primeiros caracteres do id>`.
+
+### Ordem das faixas
+
+O `spotdl save` devolve a lista embaralhada (busca em paralelo). O Java reordena:
+playlists por `list_position`, álbuns por disco e número da faixa.
+
+### Risco conhecido: playlists
+
+Desde fevereiro de 2026, a API oficial devolve `403` para o conteúdo de playlists de
+terceiros em apps no Development Mode. O spotdl 4.6 ainda consegue ler essas
+playlists por outro caminho. Se isso parar de funcionar, a correção fica atrás
+da interface `Downloader`.
 
 ## Correspondências suspeitas
 

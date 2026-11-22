@@ -3,15 +3,12 @@ package s2mp3;
 import s2mp3.config.AppConfig;
 import s2mp3.config.ConfigStore;
 import s2mp3.download.SpotdlDownloader;
-import s2mp3.library.TrackImporter;
+import s2mp3.library.ImportResult;
+import s2mp3.library.LibraryImporter;
 
-import java.nio.file.Path;
 import java.util.Optional;
 
-/**
- * Ponto de entrada provisório (linha de comando) até a interface Swing da etapa 5.
- * Por enquanto baixa uma única faixa para {@code <biblioteca>/Avulsas}.
- */
+/** Ponto de entrada provisório (linha de comando) até a interface Swing da etapa 5. */
 public final class Main {
 
     private Main() {
@@ -19,7 +16,7 @@ public final class Main {
 
     public static void main(String[] args) {
         if (args.length != 1) {
-            System.err.println("Uso: s2mp3 <link de uma faixa do Spotify>");
+            System.err.println("Uso: s2mp3 <link de faixa, álbum ou playlist do Spotify>");
             System.exit(2);
         }
 
@@ -30,10 +27,15 @@ public final class Main {
             System.exit(1);
         }
 
-        TrackImporter importer = new TrackImporter(new SpotdlDownloader(config.get(), System.out::println),
-                System.out::println);
-        Path target = config.get().libraryDir().resolve("Avulsas");
-        Path file = importer.importTrack(args[0], target, 1, 1);
-        System.out.println("Salvo em: " + file);
+        LibraryImporter importer = new LibraryImporter(
+                new SpotdlDownloader(config.get(), System.out::println), config.get().libraryDir(), System.out::println);
+        try {
+            ImportResult result = importer.importUrl(args[0]);
+            System.out.println("Pasta: " + result.folder());
+            System.exit(result.failed().isEmpty() ? 0 : 3);
+        } catch (IllegalArgumentException e) {
+            System.err.println(e.getMessage());
+            System.exit(2);
+        }
     }
 }

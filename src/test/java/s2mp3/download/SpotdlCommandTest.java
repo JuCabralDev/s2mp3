@@ -24,10 +24,17 @@ class SpotdlCommandTest {
     }
 
     @Test
-    void downloadProduces320kMp3NamedAfterTheTrackId() {
-        List<String> args = command.download("https://open.spotify.com/track/abc");
+    void downloadAcceptsSeveralTracksInOneCall() {
+        List<String> args = command.download(List.of("https://open.spotify.com/track/a", "https://open.spotify.com/track/b"));
 
-        assertEquals(List.of("spotdl", "download", "https://open.spotify.com/track/abc"), args.subList(0, 3));
+        assertEquals(List.of("spotdl", "download", "https://open.spotify.com/track/a", "https://open.spotify.com/track/b"),
+                args.subList(0, 4));
+    }
+
+    @Test
+    void downloadProduces320kMp3NamedAfterTheTrackId() {
+        List<String> args = command.download(List.of("https://open.spotify.com/track/abc"));
+
         assertOption(args, "--output", "{track-id}.{output-ext}");
         assertOption(args, "--format", "mp3");
         assertOption(args, "--bitrate", "320k");
@@ -36,10 +43,25 @@ class SpotdlCommandTest {
         assertCredentials(args);
     }
 
+    @Test
+    void neverSearchesForLyrics() {
+        // Buscar letras no Genius/Musixmatch toma 429/403 e deixa cada chamada ~45s mais lenta.
+        assertNoLyricsProviders(command.save("https://open.spotify.com/album/x", Path.of("/tmp/meta.spotdl")));
+        assertNoLyricsProviders(command.download(List.of("https://open.spotify.com/track/abc")));
+    }
+
     private static void assertCredentials(List<String> args) {
         assertOption(args, "--client-id", "ID");
         assertOption(args, "--client-secret", "SECRET");
         assertTrue(args.contains("--simple-tui"), "sem barra de progresso animada no log");
+    }
+
+    /** {@code --lyrics} sem nenhum provedor depois = lista vazia = não busca letra. */
+    private static void assertNoLyricsProviders(List<String> args) {
+        int i = args.indexOf("--lyrics");
+        assertTrue(i >= 0, "faltando --lyrics em " + args);
+        assertTrue(i == args.size() - 1 || args.get(i + 1).startsWith("--"),
+                "--lyrics não pode ser seguido de provedor: " + args);
     }
 
     private static void assertOption(List<String> args, String option, String value) {

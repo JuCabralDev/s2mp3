@@ -2,6 +2,7 @@ package s2mp3.download;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Busca metadados e baixa áudio. Hoje é o {@link SpotdlDownloader}; se o spotdl quebrar,
@@ -10,12 +11,12 @@ import java.util.List;
 public interface Downloader {
 
     /** Faixas de um link de faixa, playlist ou álbum, na ordem da lista. */
-    List<Track> fetchTracks(String spotifyUrl);
+    TrackList fetch(String spotifyUrl);
 
     /**
-     * Baixa a faixa como MP3 dentro de {@code workDir}.
+     * Baixa as faixas como MP3 dentro de {@code workDir}.
      *
-     * @return o arquivo baixado
+     * @return id da faixa → arquivo baixado. Faixas que falharam simplesmente não aparecem.
      */
-    Path download(Track track, Path workDir);
+    Map<String, Path> downloadAll(List<Track> tracks, Path workDir);
 }

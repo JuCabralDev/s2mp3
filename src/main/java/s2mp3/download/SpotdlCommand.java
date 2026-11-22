@@ -26,9 +26,14 @@ final class SpotdlCommand {
         return args;
     }
 
-    /** Deve ser executado com o diretório de trabalho apontando para onde o arquivo deve cair. */
-    List<String> download(String trackUrl) {
-        List<String> args = new ArrayList<>(List.of(executable, "download", trackUrl,
+    /**
+     * Várias faixas numa chamada só: o spotdl leva vários segundos para iniciar.
+     * Deve ser executado com o diretório de trabalho apontando para onde os arquivos devem cair.
+     */
+    List<String> download(List<String> trackUrls) {
+        List<String> args = new ArrayList<>(List.of(executable, "download"));
+        args.addAll(trackUrls);
+        args.addAll(List.of(
                 "--output", OUTPUT_TEMPLATE,
                 "--format", "mp3",
                 "--bitrate", "320k",
@@ -40,6 +45,8 @@ final class SpotdlCommand {
 
     private void addCommon(List<String> args) {
         args.addAll(List.of(
+                // Sem provedor depois = não busca letra (Genius/Musixmatch dão 429/403 e atrasam tudo).
+                "--lyrics",
                 "--client-id", config.clientId(),
                 "--client-secret", config.clientSecret(),
                 "--simple-tui"));
