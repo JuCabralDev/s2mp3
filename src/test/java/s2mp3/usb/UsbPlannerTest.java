@@ -116,6 +116,26 @@ class UsbPlannerTest {
         assertEquals(expected, UsbPlanner.plan(library, usb).bytes());
     }
 
+    @Test
+    void closesTheFoldersItReadsSoThePendriveCanBeEjected() throws IOException {
+        mp3(library, "Rock", "01 - A - Um.mp3");
+        mp3(usb, "Rock", "01 - A - Um.mp3");
+        long before = openFiles();
+
+        for (int i = 0; i < 20; i++) {
+            UsbPlanner.plan(library, usb);
+        }
+
+        assertEquals(before, openFiles(), "pastas do pendrive ficaram abertas");
+    }
+
+    /** Arquivos abertos por este processo (Linux). */
+    private static long openFiles() throws IOException {
+        try (var fds = Files.list(Path.of("/proc/self/fd"))) {
+            return fds.count();
+        }
+    }
+
     private static void mp3(Path root, String folder, String name) throws IOException {
         Files.createDirectories(root.resolve(folder));
         Files.writeString(root.resolve(folder).resolve(name), "audio de " + folder);

@@ -36,7 +36,10 @@ public final class UsbPlanner {
         List<Path> mp3s = sorted(list(local).filter(UsbPlanner::isMp3));
         Map<String, Long> onUsb = new HashMap<>();
         if (Files.isDirectory(remote)) {
-            list(remote).filter(UsbPlanner::isMp3).forEach(p -> onUsb.put(name(p), size(p)));
+            // Fechar a listagem é obrigatório: pasta aberta impede de ejetar o pendrive.
+            try (Stream<Path> files = list(remote)) {
+                files.filter(UsbPlanner::isMp3).forEach(p -> onUsb.put(name(p), size(p)));
+            }
         }
 
         // Primeira faixa que falta (ou está pela metade): daí em diante tudo é (re)gravado.
