@@ -1,5 +1,6 @@
 package s2mp3;
 
+import s2mp3.check.MediaInspector;
 import s2mp3.config.AppConfig;
 import s2mp3.config.ConfigStore;
 import s2mp3.download.SpotdlDownloader;
@@ -28,7 +29,9 @@ public final class Main {
         }
 
         LibraryImporter importer = new LibraryImporter(
-                new SpotdlDownloader(config.get(), System.out::println), config.get().libraryDir(), System.out::println);
+                new SpotdlDownloader(config.get(), System.out::println),
+                new MediaInspector(System.out::println),
+                config.get().libraryDir(), System.out::println);
         try {
             ImportResult result = importer.importUrl(args[0]);
             System.out.println("Pasta: " + result.folder());

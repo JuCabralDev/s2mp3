@@ -49,7 +49,8 @@ public final class SyncPlanner {
             if (entry == null) {
                 int number = next++;
                 // Reserva o número já agora: se o download falhar, a próxima tentativa usa o mesmo.
-                manifest = manifest.withEntry(new Manifest.Entry(track.id(), number, null, track.title(), track.artists()));
+                manifest = manifest.withEntry(
+                        new Manifest.Entry(track.id(), number, null, track.title(), track.artists(), null, List.of()));
                 toDownload.add(new NumberedTrack(track, number));
             } else if (entry.pending()) {
                 toDownload.add(new NumberedTrack(track, entry.number()));

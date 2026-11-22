@@ -11,7 +11,7 @@ pendrive do carro. Usa o `spotdl` por baixo e acrescenta a lógica de organizaç
   atrás da interface `Downloader` — se o `spotdl` quebrar por mudanças na API do
   Spotify, dá para trocar por uma implementação própria (Spotify Web API +
   `yt-dlp` + `ffmpeg` + jaudiotagger) sem mexer no resto.
-- Pré-requisito: `uv tool install spotdl`.
+- Pré-requisitos: `uv tool install spotdl`, `ffmpeg` (inclui o `ffprobe`) e `yt-dlp`.
 - **Credenciais próprias** do Spotify (app em developer.spotify.com). Desde
   11/02/2026, apps em Development Mode exigem que o dono tenha Spotify Premium.
 
@@ -86,8 +86,17 @@ Uma faixa é marcada como suspeita se:
 2. o título do vídeo contém `live`, `ao vivo`, `remix`, `cover`, `karaoke` ou
    `sped up`, e o título original não contém.
 
-As suspeitas aparecem em destaque no log e vão para `suspeitas.txt` na pasta da
-playlist. A correção é manual: você cola o link certo do YouTube.
+Palavras-chave valem só como palavra inteira, sem diferenciar acento nem maiúsculas
+(`live` não pega em "Oliveira").
+
+De onde vêm os dados: o `ffprobe` lê a duração real do MP3 e o link do vídeo (o spotdl
+grava o link na tag `comment`); o `yt-dlp` busca o título do vídeo, uma chamada por lote.
+Se a conferência falhar, a faixa fica baixada normalmente e o log avisa.
+
+As suspeitas aparecem em destaque no log e ficam guardadas no manifesto (junto com o
+link do vídeo). O `suspeitas.txt` da pasta é reescrito a partir do manifesto a cada
+execução: mostra as suspeitas de todas as execuções, menos as de arquivos já apagados,
+e some quando não há nenhuma. A correção é manual: você cola o link certo do YouTube.
 
 ## Pendrive
 

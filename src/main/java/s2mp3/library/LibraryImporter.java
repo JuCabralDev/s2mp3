@@ -1,5 +1,8 @@
 package s2mp3.library;
 
+import s2mp3.check.SourceInspector;
+import s2mp3.check.SuspicionRules;
+import s2mp3.check.VideoInfo;
 import s2mp3.download.Downloader;
 import s2mp3.download.SpotifyLink;
 import s2mp3.download.Track;
@@ -26,20 +29,23 @@ public class LibraryImporter {
 
     static final String AVULSAS = "Avulsas";
     static final String AVULSAS_SOURCE = "avulsas";
+    static final String SUSPECTS_FILE = "suspeitas.txt";
     private static final String TEMP_PREFIX = ".s2mp3-";
     private static final int DEFAULT_BATCH_SIZE = 10;
 
     private final Downloader downloader;
+    private final SourceInspector inspector;
     private final Path library;
     private final Consumer<String> log;
     private final int batchSize;
 
-    public LibraryImporter(Downloader downloader, Path library, Consumer<String> log) {
-        this(downloader, library, log, DEFAULT_BATCH_SIZE);
+    public LibraryImporter(Downloader downloader, SourceInspector inspector, Path library, Consumer<String> log) {
+        this(downloader, inspector, library, log, DEFAULT_BATCH_SIZE);
     }
 
-    LibraryImporter(Downloader downloader, Path library, Consumer<String> log, int batchSize) {
+    LibraryImporter(Downloader downloader, SourceInspector inspector, Path library, Consumer<String> log, int batchSize) {
         this.downloader = downloader;
+        this.inspector = inspector;
         this.library = library;
         this.log = log;
         this.batchSize = batchSize;
@@ -78,6 +84,8 @@ public class LibraryImporter {
             ManifestStore.save(folder, manifest); // progresso salvo: se cair no meio, recomeça daqui
         }
 
+        writeSuspectsReport(folder, manifest);
+
         log.accept("Concluído: %d baixadas, %d falharam".formatted(downloaded.size(), failed.size()));
         failed.forEach(t -> log.accept("  falhou: %s - %s".formatted(String.join(", ", t.artists()), t.title())));
         return new ImportResult(folder, downloaded, plan.alreadyDownloaded(), failed, removed);
@@ -90,6 +98,8 @@ public class LibraryImporter {
             // Temporário dentro do destino: o move final fica no mesmo disco, portanto atômico.
             workDir = Files.createTempDirectory(folder, TEMP_PREFIX);
             Map<String, Path> files = downloader.downloadAll(batch.stream().map(SyncPlanner.NumberedTrack::track).toList(), workDir);
+            Map<Path, VideoInfo> videos = inspector.inspectAll(
+                    files.values().stream().filter(Files::exists).toList());
 
             for (SyncPlanner.NumberedTrack item : batch) {
                 Track track = item.track();
@@ -99,11 +109,22 @@ public class LibraryImporter {
                     continue;
                 }
                 String fileName = FileNamer.fileName(item.number(), manifest.digits(), track.artists(), track.title());
+                VideoInfo video = videos.get(file);
                 Files.move(file, folder.resolve(fileName), StandardCopyOption.ATOMIC_MOVE);
-                manifest = manifest.withEntry(
-                        new Manifest.Entry(track.id(), item.number(), fileName, track.title(), track.artists()));
+
+                List<String> suspicions = video == null ? List.of() : SuspicionRules.check(track, video);
+                manifest = manifest.withEntry(new Manifest.Entry(track.id(), item.number(), fileName, track.title(),
+                        track.artists(), video == null ? null : video.url(), suspicions));
                 downloaded.add(track);
-                log.accept("Pronto: " + fileName);
+
+                if (video == null) {
+                    log.accept("Pronto: %s (não consegui conferir se o vídeo é o certo)".formatted(fileName));
+                } else if (suspicions.isEmpty()) {
+                    log.accept("Pronto: " + fileName);
+                } else {
+                    log.accept("⚠ SUSPEITA: " + fileName);
+                    suspicions.forEach(reason -> log.accept("    " + reason));
+                }
             }
             return manifest;
         } catch (IOException e) {
@@ -132,6 +153,36 @@ public class LibraryImporter {
             return library.resolve(base + " - " + shortId);
         }
         return folder;
+    }
+
+    /**
+     * Reescreve o relatório a partir do manifesto: lista as suspeitas de todas as execuções,
+     * menos as de arquivos que você já apagou. Sem suspeitas, o arquivo some.
+     */
+    private static void writeSuspectsReport(Path folder, Manifest manifest) {
+        List<Manifest.Entry> suspects = manifest.tracks().stream()
+                .filter(e -> !e.pending() && !e.suspicions().isEmpty())
+                .filter(e -> Files.exists(folder.resolve(e.file())))
+                .toList();
+        Path report = folder.resolve(SUSPECTS_FILE);
+        try {
+            if (suspects.isEmpty()) {
+                Files.deleteIfExists(report);
+                return;
+            }
+            StringBuilder text = new StringBuilder(
+                    "Faixas que podem ter vindo do vídeo errado (ao vivo, remix, cover...). Confira ouvindo.\n");
+            for (Manifest.Entry e : suspects) {
+                text.append('\n').append(e.file()).append('\n');
+                e.suspicions().forEach(reason -> text.append("  - ").append(reason).append('\n'));
+                if (e.video() != null) {
+                    text.append("  vídeo: ").append(e.video()).append('\n');
+                }
+            }
+            Files.writeString(report, text);
+        } catch (IOException ex) {
+            throw new UncheckedIOException("Não consegui gravar " + report, ex);
+        }
     }
 
     private static Optional<String> albumArtist(TrackList list) {

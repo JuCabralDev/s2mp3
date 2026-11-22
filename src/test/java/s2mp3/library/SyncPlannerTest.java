@@ -110,12 +110,12 @@ class SyncPlannerTest {
     }
 
     private static Manifest.Entry entry(String id, int number) {
-        return new Manifest.Entry(id, number, "%02d - A - %s.mp3".formatted(number, id), id, List.of("A"));
+        return new Manifest.Entry(id, number, "%02d - A - %s.mp3".formatted(number, id), id, List.of("A"), null, List.of());
     }
 
     /** Falhou no download: número reservado, sem arquivo. */
     private static Manifest.Entry pending(String id, int number) {
-        return new Manifest.Entry(id, number, null, id, List.of("A"));
+        return new Manifest.Entry(id, number, null, id, List.of("A"), null, List.of());
     }
 
     private static List<Track> tracks(String... ids) {

@@ -22,14 +22,19 @@ public record Manifest(String source, String name, int digits, List<Entry> track
     }
 
     /**
-     * @param file nome do MP3, ou {@code null} se ainda não foi baixado (falhou): o número fica
-     *             reservado e a próxima tentativa usa o mesmo, para não bagunçar a ordem.
+     * @param file        nome do MP3, ou {@code null} se ainda não foi baixado (falhou): o número fica
+     *                    reservado e a próxima tentativa usa o mesmo, para não bagunçar a ordem.
+     * @param video       link do vídeo de onde o áudio veio, se conhecido
+     * @param suspicions  motivos para desconfiar que veio o vídeo errado; vazio se está tudo certo
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Entry(String id, int number, String file, String title, List<String> artists) {
+    public record Entry(String id, int number, String file, String title, List<String> artists,
+                        String video, List<String> suspicions) {
 
         public Entry {
             artists = List.copyOf(artists);
+            // Manifestos da etapa 3 não têm o campo.
+            suspicions = suspicions == null ? List.of() : List.copyOf(suspicions);
         }
 
         @JsonIgnore

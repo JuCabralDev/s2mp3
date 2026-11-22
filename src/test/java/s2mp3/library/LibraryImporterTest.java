@@ -3,6 +3,8 @@ package s2mp3.library;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import s2mp3.check.SourceInspector;
+import s2mp3.check.VideoInfo;
 import s2mp3.download.Downloader;
 import s2mp3.download.Track;
 import s2mp3.download.TrackList;
@@ -31,14 +33,89 @@ class LibraryImporterTest {
     Path library;
 
     FakeDownloader downloader;
+    FakeInspector inspector;
     List<String> log;
     LibraryImporter importer;
 
     @BeforeEach
     void setUp() {
         downloader = new FakeDownloader();
+        inspector = new FakeInspector();
         log = new ArrayList<>();
-        importer = new LibraryImporter(downloader, library, log::add, 2);
+        importer = new LibraryImporter(downloader, inspector, library, log::add, 2);
+    }
+
+    @Test
+    void suspectTracksAreHighlightedInTheLogAndListedInSuspeitasTxt() throws IOException {
+        downloader.lists.put(PLAYLIST, new TrackList("Rock", List.of(track("a", "Um"), track("b", "Dois"))));
+        inspector.titles.put("b", "Dois (Ao Vivo)");
+
+        importer.importUrl(PLAYLIST);
+
+        assertTrue(log.stream().anyMatch(l -> l.contains("SUSPEITA") && l.contains("02 - Banda - Dois.mp3")), log::toString);
+        String report = Files.readString(library.resolve("Rock").resolve(LibraryImporter.SUSPECTS_FILE));
+        assertTrue(report.contains("02 - Banda - Dois.mp3"), report);
+        assertTrue(report.contains("título do vídeo tem \"ao vivo\": Dois (Ao Vivo)"), report);
+        assertTrue(report.contains(FakeInspector.url("b")), report);
+        assertFalse(report.contains("01 - Banda - Um.mp3"), report);
+    }
+
+    @Test
+    void manifestRemembersTheVideoAndTheSuspicions() {
+        downloader.lists.put(PLAYLIST, new TrackList("Rock", List.of(track("a", "Um"))));
+        inspector.titles.put("a", "Um (Remix)");
+
+        importer.importUrl(PLAYLIST);
+
+        Manifest.Entry entry = ManifestStore.load(library.resolve("Rock")).orElseThrow().tracks().getFirst();
+        assertEquals(FakeInspector.url("a"), entry.video());
+        assertEquals(List.of("título do vídeo tem \"remix\": Um (Remix)"), entry.suspicions());
+    }
+
+    @Test
+    void suspeitasTxtKeepsSuspectsFromEarlierRuns() throws IOException {
+        downloader.lists.put(PLAYLIST, new TrackList("Rock", List.of(track("a", "Um"))));
+        inspector.titles.put("a", "Um (Cover)");
+        importer.importUrl(PLAYLIST);
+
+        downloader.lists.put(PLAYLIST, new TrackList("Rock", List.of(track("a", "Um"), track("b", "Dois"))));
+        importer.importUrl(PLAYLIST);
+
+        String report = Files.readString(library.resolve("Rock").resolve(LibraryImporter.SUSPECTS_FILE));
+        assertTrue(report.contains("01 - Banda - Um.mp3"), report);
+    }
+
+    @Test
+    void suspectFileYouDeletedByHandLeavesTheReport() throws IOException {
+        downloader.lists.put(PLAYLIST, new TrackList("Rock", List.of(track("a", "Um"))));
+        inspector.titles.put("a", "Um (Cover)");
+        importer.importUrl(PLAYLIST);
+
+        Files.delete(library.resolve("Rock").resolve("01 - Banda - Um.mp3"));
+        importer.importUrl(PLAYLIST);
+
+        assertTrue(Files.notExists(library.resolve("Rock").resolve(LibraryImporter.SUSPECTS_FILE)));
+    }
+
+    @Test
+    void noSuspectsMeansNoSuspeitasTxt() {
+        downloader.lists.put(PLAYLIST, new TrackList("Rock", List.of(track("a", "Um"))));
+
+        importer.importUrl(PLAYLIST);
+
+        assertTrue(Files.notExists(library.resolve("Rock").resolve(LibraryImporter.SUSPECTS_FILE)));
+    }
+
+    @Test
+    void trackThatCouldNotBeCheckedIsKeptWithAWarning() {
+        downloader.lists.put(PLAYLIST, new TrackList("Rock", List.of(track("a", "Um"))));
+        inspector.broken.add("a");
+
+        ImportResult result = importer.importUrl(PLAYLIST);
+
+        assertEquals(1, result.downloaded().size());
+        assertEquals(List.of("01 - Banda - Um.mp3"), mp3s(library.resolve("Rock")));
+        assertTrue(log.stream().anyMatch(l -> l.contains("não consegui conferir")), log::toString);
     }
 
     @Test
@@ -195,6 +272,28 @@ class LibraryImporterTest {
             return files.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".mp3")).sorted().toList();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Finge o ffprobe/yt-dlp: por padrão o vídeo bate com a faixa (200 s, título sem nada estranho). */
+    static class FakeInspector implements SourceInspector {
+        final Map<String, String> titles = new HashMap<>();
+        final Set<String> broken = new HashSet<>();
+
+        static String url(String trackId) {
+            return "https://music.youtube.com/watch?v=" + trackId;
+        }
+
+        @Override
+        public Map<Path, VideoInfo> inspectAll(List<Path> files) {
+            Map<Path, VideoInfo> result = new HashMap<>();
+            for (Path file : files) {
+                String id = file.getFileName().toString().replace(".mp3", "");
+                if (!broken.contains(id)) {
+                    result.put(file, new VideoInfo(url(id), titles.getOrDefault(id, "Video " + id), Duration.ofSeconds(200)));
+                }
+            }
+            return result;
         }
     }
 
