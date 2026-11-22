@@ -22,8 +22,9 @@ O app não mexe no DRM do Spotify.
   O arquivo é trocado com o mesmo número.
 - **Cópia para o pendrive** em ordem numérica, só com o que é novo. Muitos rádios tocam
   na ordem de gravação, então a ordem no pendrive bate com a numeração.
-- Janela com visual de terminal que usa as cores do tema atual do
-  [Omarchy](https://omarchy.org) e abre pelo lançador.
+- Janela com visual de terminal (feita a partir de um design do Claude Designer), com
+  tabela de faixas, progresso por etapa, pausa da fila e log. Abre pelo lançador do
+  [Omarchy](https://omarchy.org).
 
 ## Pré-requisitos
 
@@ -69,7 +70,9 @@ use `./install.sh --uninstall`. A configuração e as músicas não são apagada
 
 ## Uso
 
-1. Cole um ou mais links do Spotify no campo de cima e clique em **Baixar** (ou Ctrl+Enter).
+1. Cole um ou mais links do Spotify no campo de cima e clique em **Converter** (ou Enter).
+   A tabela mostra cada faixa: na fila, baixando, pronta, suspeita ou com erro.
+   **Pausar fila** para depois do lote atual; **Continuar fila** retoma de onde parou.
 2. As músicas vão para `~/Music/carro/<nome da playlist ou álbum>/`.
 3. Se o botão **Corrigir faixas (N)** mostrar um número, confira as faixas listadas. Você
    pode baixar de outro vídeo ou marcar a faixa como certa.

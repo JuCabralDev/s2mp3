@@ -17,13 +17,14 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/** Abre a interface gráfica: tema, configuração (pedindo na primeira vez) e a janela principal. */
+/** Abre a interface gráfica: cores, configuração (pedindo na primeira vez) e a janela principal. */
 public final class App {
 
-    /** Primeira que existir no sistema; a última é o monoespaçado genérico do Java. */
+    /** A fonte do design é a JetBrains Mono; vale a primeira que existir no sistema. */
     private static final List<String> MONO_FONTS =
-            List.of("JetBrainsMono Nerd Font", "JetBrains Mono", "Noto Sans Mono", "Liberation Mono", Font.MONOSPACED);
-    private static final int FONT_SIZE = 14;
+            List.of("JetBrains Mono", "JetBrainsMono NF", "JetBrainsMono Nerd Font", "Noto Sans Mono", "Liberation Mono",
+                    Font.MONOSPACED);
+    private static final int FONT_SIZE = 15;
 
     private App() {
     }
@@ -35,7 +36,7 @@ public final class App {
 
     private static void run() {
         Path home = Path.of(System.getProperty("user.home"));
-        Theme theme = Theme.load(Theme.omarchyColorsFile(System.getenv(), home));
+        Theme theme = Theme.DEFAULT;
         Font font = monoFont();
         themeStandardDialogs(theme, font);
 
@@ -57,12 +58,18 @@ public final class App {
             store.save(config.get());
         }
 
-        AppConfig cfg = config.get();
-        new MainWindow(theme, font, cfg, store,
-                (appLog, toolLog) -> new LibraryImporter(
+        // A configuração pode mudar na janela (pasta das músicas, pendrive): as fábricas recebem a atual.
+        new MainWindow(theme, font, config.get(), store, version(),
+                (cfg, appLog, toolLog) -> new LibraryImporter(
                         new SpotdlDownloader(cfg, toolLog), new MediaInspector(appLog), cfg.libraryDir(), appLog),
-                (appLog, toolLog) -> new TrackFixer(new SpotdlDownloader(cfg, toolLog), appLog))
+                (cfg, appLog, toolLog) -> new TrackFixer(new SpotdlDownloader(cfg, toolLog), appLog))
                 .setVisible(true);
+    }
+
+    /** Do manifesto do JAR (ex.: "v0.1.0"); rodando pelo Maven não há manifesto: "dev". */
+    private static String version() {
+        String v = App.class.getPackage().getImplementationVersion();
+        return v == null ? "dev" : "v" + v.replace("-SNAPSHOT", "");
     }
 
     private static Font monoFont() {

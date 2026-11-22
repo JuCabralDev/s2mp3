@@ -139,17 +139,34 @@ tamanho, a próxima cópia para o pendrive regrava a partir dele, mantendo a ord
 
 ## Interface
 
-Janela Swing com visual de terminal: fundo escuro, fonte monoespaçada, campo para o
-link, botões "Baixar" e "Copiar pro pendrive" e um log rolando. Os downloads rodam
-em segundo plano (`SwingWorker`) para a tela não travar.
+Janela Swing no layout do design feito no Claude Designer ("Spotify to MP3, fila de
+conversão", versão desktop): visual de terminal, fonte JetBrains Mono. Os downloads
+rodam em segundo plano (`SwingWorker`) para a tela não travar.
 
-- **Cores:** do tema atual do Omarchy (`~/.local/state/omarchy/current/theme/colors.toml`,
-  lido ao abrir); sem o arquivo, um tema escuro fixo. No log: verde = pronto,
-  amarelo = suspeita, vermelho = erro, apagado = saída do spotdl.
-- **Fila:** o campo aceita vários links (um por linha ou separados por espaço), baixados
-  um depois do outro. Repetidos são descartados e inválidos recusados antes de começar;
-  um link que dá erro não interrompe os outros. Ctrl+Enter baixa.
-- Fechar no meio do download pede confirmação e encerra o spotdl junto.
+- **Navegação** com a aba `fila` e a versão; **campo de link** com o prompt `~/música ❯`
+  e o botão "Converter" (Enter também converte).
+- **Fila:** nome e dados da lista, botões "Pausar fila", "Abrir pasta", "Corrigir faixas (N)"
+  e "Copiar pro pendrive", barra de resumo em blocos e a **tabela de faixas** (#, faixa,
+  tempo, progresso, status). O progresso é por etapa, sem porcentagem inventada
+  (`[..] na fila`, `[>>] baixando`, `[ok] pronta`, `[ok] já tinha`, `[??] suspeita`,
+  `[!!] falhou`); a onda de blocos (`▁▂▃▅▇`) é decorativa, a mesma para cada faixa, e
+  anima enquanto a faixa baixa. A tabela é alimentada pelos eventos do `ImportListener`.
+- **Painel "Saída"** só com o que o app usa: pasta das músicas e pendrive (os dois
+  trocáveis, salvos na configuração); qualidade (320 kbps) e formato do nome aparecem
+  só como informação, porque são fixos (numeração e FAT32).
+- **Log** com horário; a saída comum do spotdl fica de fora, os erros dele aparecem.
+- **Rodapé** com o que está acontecendo, prontas/total, MB salvos e tempo decorrido.
+- **Cores fixas do design:** fundo `#1D2230`, destaque âmbar `#F0A93E`, verde `#7CC7B4`
+  (pronta), vermelho `#EE7F6B` (erro) e lilás `#B9A4F2` (suspeita, que o design não tinha).
+- **Pausar fila:** termina o lote atual e para; "Continuar fila" retoma o mesmo link (o
+  download incremental continua de onde parou, com os números já reservados) e os
+  links que faltavam.
+- **Janela estreita** (tiling do Hyprland): "Saída" e Log descem para baixo da tabela, e
+  a página rola na vertical em vez de esmagar a tabela.
+- **Fila de links:** o campo aceita vários links separados por espaço, baixados um depois
+  do outro. Repetidos são descartados e inválidos recusados antes de começar; um link
+  que dá erro não interrompe os outros.
+- Fechar no meio de uma tarefa pede confirmação e encerra o spotdl junto.
 - Sem argumentos abre a janela; `s2mp3 <link>` baixa pela linha de comando.
 
 ## Testes

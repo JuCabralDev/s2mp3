@@ -6,6 +6,7 @@ import org.junit.jupiter.api.io.TempDir;
 import s2mp3.check.SourceInspector;
 import s2mp3.check.VideoInfo;
 import s2mp3.download.Downloader;
+import s2mp3.download.SpotifyLink;
 import s2mp3.download.Track;
 import s2mp3.download.TrackList;
 
@@ -44,6 +45,64 @@ class LibraryImporterTest {
         inspector = new FakeInspector();
         log = new ArrayList<>();
         importer = new LibraryImporter(downloader, inspector, library, log::add, 2);
+    }
+
+    @Test
+    void listenerHearsTheWholeListWithNumbersBeforeDownloading() {
+        downloader.lists.put(PLAYLIST, new TrackList("Rock", List.of(track("a", "Um"))));
+        inspector.titles.put("a", "Um (Ao Vivo)");
+        importer.importUrl(PLAYLIST);
+        downloader.lists.put(PLAYLIST, new TrackList("Rock", List.of(track("a", "Um"), track("b", "Dois"))));
+        RecordingListener listener = new RecordingListener();
+
+        importer.importUrl(PLAYLIST, listener);
+
+        ImportListener.ListInfo info = listener.info;
+        assertEquals(SpotifyLink.Kind.PLAYLIST, info.kind());
+        assertEquals("Rock", info.name());
+        assertEquals(library.resolve("Rock"), info.folder());
+        assertEquals(List.of("1 a DONE", "2 b QUEUED"), info.rows().stream()
+                .map(r -> r.number() + " " + r.track().id() + " " + r.status()).toList());
+        assertEquals(List.of("título do vídeo tem \"ao vivo\": Um (Ao Vivo)"), info.rows().getFirst().suspicions());
+    }
+
+    @Test
+    void listenerHearsEachBatchAndEachTrack() {
+        downloader.lists.put(PLAYLIST, new TrackList("Rock",
+                List.of(track("a", "Um"), track("b", "Dois"), track("c", "Tres"))));
+        downloader.failing.add("b");
+        inspector.titles.put("c", "Tres (Remix)");
+        RecordingListener listener = new RecordingListener();
+
+        importer.importUrl(PLAYLIST, listener);
+
+        assertEquals(List.of(
+                "lote [a, b]",
+                "baixada a 01 - Banda - Um.mp3 10 []",
+                "falhou b",
+                "lote [c]",
+                "baixada c 03 - Banda - Tres.mp3 10 [título do vídeo tem \"remix\": Tres (Remix)]"), listener.events);
+    }
+
+    @Test
+    void pausingStopsAfterTheCurrentBatchAndTheNextRunPicksUpWhereItStopped() {
+        downloader.lists.put(PLAYLIST, new TrackList("Rock",
+                List.of(track("a", "Um"), track("b", "Dois"), track("c", "Tres"))));
+        RecordingListener listener = new RecordingListener();
+        listener.stopAfterBatches = 1;
+
+        ImportResult first = importer.importUrl(PLAYLIST, listener);
+
+        assertTrue(first.paused());
+        assertEquals(List.of("01 - Banda - Um.mp3", "02 - Banda - Dois.mp3"), mp3s(library.resolve("Rock")));
+
+        downloader.downloaded.clear();
+        ImportResult second = importer.importUrl(PLAYLIST);
+
+        assertFalse(second.paused());
+        assertEquals(List.of("c"), downloader.downloaded);
+        assertEquals(List.of("01 - Banda - Um.mp3", "02 - Banda - Dois.mp3", "03 - Banda - Tres.mp3"),
+                mp3s(library.resolve("Rock")));
     }
 
     @Test
@@ -273,6 +332,40 @@ class LibraryImporterTest {
             return files.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".mp3")).sorted().toList();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Anota os eventos do importador como texto, para comparar fácil. */
+    static class RecordingListener implements ImportListener {
+        ImportListener.ListInfo info;
+        final List<String> events = new ArrayList<>();
+        int stopAfterBatches = Integer.MAX_VALUE;
+        private int batches;
+
+        @Override
+        public void listReady(ListInfo info) {
+            this.info = info;
+        }
+
+        @Override
+        public void batchStarted(List<Track> tracks) {
+            batches++;
+            events.add("lote " + tracks.stream().map(Track::id).toList());
+        }
+
+        @Override
+        public void trackDownloaded(Track track, String fileName, long bytes, List<String> suspicions) {
+            events.add("baixada %s %s %d %s".formatted(track.id(), fileName, bytes, suspicions));
+        }
+
+        @Override
+        public void trackFailed(Track track) {
+            events.add("falhou " + track.id());
+        }
+
+        @Override
+        public boolean stopRequested() {
+            return batches >= stopAfterBatches;
         }
     }
 

@@ -89,6 +89,7 @@
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                                     <manifestEntries>
                                         <Main-Class>s2mp3.Main</Main-Class>
+                                        <Implementation-Version>${project.version}</Implementation-Version>
                                         <!-- Libera o WindowClass a dar o nome "s2mp3" à janela no X11/Hyprland. -->
                                         <Add-Opens>java.desktop/sun.awt.X11</Add-Opens>
                                         <Multi-Release>true</Multi-Release>

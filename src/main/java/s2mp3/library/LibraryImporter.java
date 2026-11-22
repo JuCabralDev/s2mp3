@@ -52,6 +52,11 @@ public class LibraryImporter {
     }
 
     public ImportResult importUrl(String url) {
+        return importUrl(url, ImportListener.NONE);
+    }
+
+    /** Como {@link #importUrl(String)}, avisando o {@code listener} faixa a faixa. */
+    public ImportResult importUrl(String url, ImportListener listener) {
         SpotifyLink link = SpotifyLink.parse(url);
         boolean single = link.kind() == SpotifyLink.Kind.TRACK;
 
@@ -74,13 +79,21 @@ public class LibraryImporter {
         cleanLeftovers(folder);
         Manifest manifest = plan.manifest();
         ManifestStore.save(folder, manifest);
+        listener.listReady(new ImportListener.ListInfo(link.kind(), name, folder, rows(list, manifest)));
 
         List<Track> downloaded = new ArrayList<>();
         List<Track> failed = new ArrayList<>();
         List<SyncPlanner.NumberedTrack> pending = plan.toDownload();
+        boolean paused = false;
         for (int start = 0; start < pending.size(); start += batchSize) {
+            if (start > 0 && listener.stopRequested()) {
+                // Os números já estão reservados: da próxima vez continua daqui, na mesma ordem.
+                log.accept("Pausado: %d faixas ficaram para depois".formatted(pending.size() - start));
+                paused = true;
+                break;
+            }
             List<SyncPlanner.NumberedTrack> batch = pending.subList(start, Math.min(start + batchSize, pending.size()));
-            manifest = downloadBatch(batch, folder, manifest, downloaded, failed);
+            manifest = downloadBatch(batch, folder, manifest, downloaded, failed, listener);
             ManifestStore.save(folder, manifest); // progresso salvo: se cair no meio, recomeça daqui
         }
 
@@ -88,16 +101,35 @@ public class LibraryImporter {
 
         log.accept("Concluído: %d baixadas, %d falharam".formatted(downloaded.size(), failed.size()));
         failed.forEach(t -> log.accept("  falhou: %s - %s".formatted(String.join(", ", t.artists()), t.title())));
-        return new ImportResult(folder, downloaded, plan.alreadyDownloaded(), failed, removed);
+        return new ImportResult(folder, downloaded, plan.alreadyDownloaded(), failed, removed, paused);
+    }
+
+    /** A lista na ordem do Spotify, cada faixa com o número do manifesto (reservado ou já baixado). */
+    private static List<ImportListener.Row> rows(TrackList list, Manifest manifest) {
+        Map<String, Manifest.Entry> entries = new java.util.HashMap<>();
+        manifest.tracks().forEach(e -> entries.put(e.id(), e));
+        List<ImportListener.Row> rows = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (Track track : list.tracks()) {
+            Manifest.Entry e = entries.get(track.id());
+            if (e == null || !seen.add(track.id())) {
+                continue;
+            }
+            rows.add(new ImportListener.Row(track, e.number(),
+                    e.pending() ? ImportListener.Status.QUEUED : ImportListener.Status.DONE, e.suspicions()));
+        }
+        return rows;
     }
 
     private Manifest downloadBatch(List<SyncPlanner.NumberedTrack> batch, Path folder, Manifest manifest,
-                                   List<Track> downloaded, List<Track> failed) {
+                                   List<Track> downloaded, List<Track> failed, ImportListener listener) {
         Path workDir = null;
         try {
             // Temporário dentro do destino: o move final fica no mesmo disco, portanto atômico.
             workDir = Files.createTempDirectory(folder, TEMP_PREFIX);
-            Map<String, Path> files = downloader.downloadAll(batch.stream().map(SyncPlanner.NumberedTrack::track).toList(), workDir);
+            List<Track> tracks = batch.stream().map(SyncPlanner.NumberedTrack::track).toList();
+            listener.batchStarted(tracks);
+            Map<String, Path> files = downloader.downloadAll(tracks, workDir);
             Map<Path, VideoInfo> videos = inspector.inspectAll(
                     files.values().stream().filter(Files::exists).toList());
 
@@ -106,16 +138,19 @@ public class LibraryImporter {
                 Path file = files.get(track.id());
                 if (file == null || Files.notExists(file)) {
                     failed.add(track);
+                    listener.trackFailed(track);
                     continue;
                 }
                 String fileName = FileNamer.fileName(item.number(), manifest.digits(), track.artists(), track.title());
                 VideoInfo video = videos.get(file);
+                long bytes = Files.size(file);
                 Files.move(file, folder.resolve(fileName), StandardCopyOption.ATOMIC_MOVE);
 
                 List<String> suspicions = video == null ? List.of() : SuspicionRules.check(track, video);
                 manifest = manifest.withEntry(new Manifest.Entry(track.id(), item.number(), fileName, track.title(),
                         track.artists(), video == null ? null : video.url(), suspicions));
                 downloaded.add(track);
+                listener.trackDownloaded(track, fileName, bytes, suspicions);
 
                 if (video == null) {
                     log.accept("Pronto: %s (não consegui conferir se o vídeo é o certo)".formatted(fileName));
