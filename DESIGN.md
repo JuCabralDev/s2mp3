@@ -148,6 +148,18 @@ testada na mão.
 
 JAR único (`java -jar s2mp3.jar`) + atalho `.desktop` no lançador do Omarchy.
 
+- `./install.sh` compila (rodando os testes) e instala para o usuário atual:
+  `~/.local/share/s2mp3/s2mp3.jar`, o ícone em `~/.local/share/icons/hicolor/scalable/apps/`
+  e `~/.local/share/applications/s2mp3.desktop`, com caminhos absolutos.
+  `./install.sh --uninstall` remove tudo isso (configuração e músicas ficam).
+- O `maven-shade-plugin` põe o Jackson dentro do JAR (`mvn package` → `target/s2mp3.jar`).
+- A janela se chama `s2mp3` no Hyprland (`StartupWMClass=s2mp3`), para o lançador associar
+  janela e atalho. O Java não tem API pública para isso: o app muda o campo interno
+  `awtAppClassName` do toolkit, liberado pelo `Add-Opens: java.desktop/sun.awt.X11` do
+  manifesto. Rodando pelo Maven (`exec:java`) fica a classe padrão.
+- Durante o desenvolvimento: `mvn -q compile exec:java` (janela) ou
+  `mvn -q exec:java -Dexec.args="<link>"` (linha de comando).
+
 ## Ordem de construção
 
 1. `git init`, projeto Maven e configuração.

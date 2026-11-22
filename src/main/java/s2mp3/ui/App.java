@@ -28,6 +28,7 @@ public final class App {
     }
 
     public static void start() {
+        WindowClass.set("s2mp3");
         SwingUtilities.invokeLater(App::run);
     }
 

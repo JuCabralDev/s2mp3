@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- s2mp3: nota musical + seta de download, para o lançador do Omarchy -->
+  <rect x="8" y="8" width="112" height="112" rx="24" fill="#211b1b"/>
+  <rect x="8" y="8" width="112" height="112" rx="24" fill="none" stroke="#f38d70" stroke-width="4"/>
+  <!-- nota -->
+  <path d="M58 30 L88 24 L88 70" fill="none" stroke="#e6d9db" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M58 30 L58 76" fill="none" stroke="#e6d9db" stroke-width="7" stroke-linecap="round"/>
+  <ellipse cx="48" cy="78" rx="12" ry="9" fill="#e6d9db"/>
+  <ellipse cx="78" cy="72" rx="12" ry="9" fill="#e6d9db"/>
+  <!-- seta -->
+  <path d="M64 88 L64 108 M54 99 L64 109 L74 99" fill="none" stroke="#f38d70" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
