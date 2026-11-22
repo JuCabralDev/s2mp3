@@ -1,10 +1,18 @@
 package s2mp3.ui;
 
+import s2mp3.config.AppConfig;
+import s2mp3.config.ConfigStore;
+import s2mp3.library.LibraryImporter;
+import s2mp3.usb.UsbCopier;
+import s2mp3.usb.UsbException;
+import s2mp3.usb.UsbPlanner;
+
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -15,28 +23,45 @@ import javax.swing.KeyStroke;
 import javax.swing.WindowConstants;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.event.ActionEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Consumer;
 
 /** Janela principal: campo de links, botões e o log. */
 final class MainWindow extends JFrame {
 
+    /** Monta o importador com os dois logs: o do app e o (bem mais verboso) das ferramentas. */
+    interface ImporterFactory {
+        LibraryImporter create(Consumer<String> appLog, Consumer<String> toolLog);
+    }
+
     private final Theme theme;
-    private final ImportWorker.ImporterFactory importerFactory;
+    private final ConfigStore store;
+    private final ImporterFactory importerFactory;
     private final JTextArea links;
     private final JButton download;
+    private final JButton copy;
+    private final JButton changeUsb;
+    private final JLabel usbLabel;
     private final LogPane log;
-    private ImportWorker running;
+    private AppConfig config;
+    private LogWorker running;
 
-    MainWindow(Theme theme, Font font, Path libraryDir, ImportWorker.ImporterFactory importerFactory) {
+    MainWindow(Theme theme, Font font, AppConfig config, ConfigStore store, ImporterFactory importerFactory) {
         super("s2mp3");
         this.theme = theme;
+        this.config = config;
+        this.store = store;
         this.importerFactory = importerFactory;
 
         links = new JTextArea(4, 60);
@@ -59,24 +84,31 @@ final class MainWindow extends JFrame {
 
         download = button("Baixar", font, theme.accent(), theme.darkBackground());
         download.addActionListener(e -> startDownload());
+        copy = button("Copiar pro pendrive", font, theme.selection(), theme.foreground());
+        copy.addActionListener(e -> startCopy());
+        changeUsb = button("Trocar pendrive", font.deriveFont(font.getSize2D() - 1f), theme.background(), theme.muted());
+        changeUsb.addActionListener(e -> chooseUsb());
 
-        JButton usb = button("Copiar pro pendrive", font, theme.selection(), theme.muted());
-        usb.setEnabled(false);
-        usb.setToolTipText("Em breve (etapa 6)");
+        usbLabel = label("", font.deriveFont(font.getSize2D() - 1f), theme.muted());
+        usbLabel.setToolTipText("Biblioteca: " + config.libraryDir());
+        updateUsbLabel();
 
         log = new LogPane(theme, font);
 
         // Curto: no tiling do Hyprland a janela pode ficar bem estreita.
-        JLabel hint = label("Cole links do Spotify, um por linha (Ctrl+Enter baixa)", font);
+        JLabel hint = label("Cole links do Spotify, um por linha (Ctrl+Enter baixa)", font, theme.foreground());
         hint.setToolTipText("Faixas, álbuns ou playlists. Vários links viram uma fila.");
+
         JPanel buttons = new JPanel();
         buttons.setOpaque(false);
         buttons.setLayout(new BoxLayout(buttons, BoxLayout.X_AXIS));
         buttons.add(download);
         buttons.add(Box.createHorizontalStrut(8));
-        buttons.add(usb);
+        buttons.add(copy);
+        buttons.add(Box.createHorizontalStrut(4));
+        buttons.add(changeUsb);
         buttons.add(Box.createHorizontalGlue());
-        buttons.add(label("Biblioteca: " + libraryDir, font.deriveFont(font.getSize2D() - 1f), theme.muted()));
+        buttons.add(usbLabel);
 
         JPanel top = new JPanel(new BorderLayout(0, 8));
         top.setOpaque(false);
@@ -118,32 +150,103 @@ final class MainWindow extends JFrame {
             }
             return;
         }
-
         links.setText("");
-        setBusy(true);
-        running = new ImportWorker(input.links(), importerFactory, this::appendAll, () -> {
+        run("Baixando…", download, (appLog, toolLog) -> downloadQueue(input.links(), appLog, toolLog));
+    }
+
+    /** Um link depois do outro; um link com problema não derruba o resto da fila. */
+    private void downloadQueue(List<String> queue, Consumer<String> appLog, Consumer<String> toolLog) {
+        LibraryImporter importer = importerFactory.create(appLog, toolLog);
+        for (int i = 0; i < queue.size(); i++) {
+            if (queue.size() > 1) {
+                appLog.accept("── [%d/%d] %s".formatted(i + 1, queue.size(), queue.get(i)));
+            }
+            try {
+                importer.importUrl(queue.get(i));
+            } catch (RuntimeException e) {
+                appLog.accept("Erro: " + e.getMessage());
+            }
+        }
+    }
+
+    private void startCopy() {
+        if (running != null) {
+            return;
+        }
+        Optional<Path> usb = config.usbDir().isPresent() ? config.usbDir() : chooseUsb();
+        if (usb.isEmpty()) {
+            return;
+        }
+        Path library = config.libraryDir();
+        run("Copiando…", copy, (appLog, toolLog) -> {
+            try {
+                UsbCopier.forRealDisks().copy(usb.get(), UsbPlanner.plan(library, usb.get()), appLog);
+            } catch (UsbException e) {
+                appLog.accept("Erro: " + e.getMessage());
+            }
+        });
+    }
+
+    /** Escolhe a pasta do pendrive e salva na configuração. Vazio se cancelar. */
+    private Optional<Path> chooseUsb() {
+        if (running != null) {
+            return Optional.empty();
+        }
+        JFileChooser chooser = new JFileChooser(usbStartDir());
+        chooser.setDialogTitle("Escolha a pasta do pendrive");
+        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return Optional.empty();
+        }
+        Path usb = chooser.getSelectedFile().toPath().toAbsolutePath().normalize();
+        Path library = config.libraryDir().toAbsolutePath().normalize();
+        if (usb.startsWith(library) || library.startsWith(usb)) {
+            log.append("Escolha o pendrive, não a pasta das músicas (" + library + ").", LogLine.Kind.ERROR);
+            return Optional.empty();
+        }
+        config = new AppConfig(config.clientId(), config.clientSecret(), config.libraryDir(), Optional.of(usb));
+        store.save(config);
+        updateUsbLabel();
+        log.append("Pendrive: " + usb, LogLine.Kind.NORMAL);
+        return Optional.of(usb);
+    }
+
+    /** Onde o Linux monta pendrives ({@code /run/media/<usuário>}); senão, a pasta pessoal. */
+    private static File usbStartDir() {
+        Path media = Path.of("/run/media", System.getProperty("user.name"));
+        return (Files.isDirectory(media) ? media : Path.of(System.getProperty("user.home"))).toFile();
+    }
+
+    private void updateUsbLabel() {
+        usbLabel.setText("Pendrive: " + config.usbDir().map(Path::toString).orElse("não escolhido"));
+    }
+
+    private void run(String busyText, JButton busyButton, LogWorker.Job job) {
+        String idleText = busyButton.getText();
+        setBusy(true, busyButton, busyText);
+        running = new LogWorker(job, lines -> lines.forEach(l -> log.append(l.text(), l.kind())), () -> {
             running = null;
-            setBusy(false);
+            setBusy(false, busyButton, idleText);
         });
         running.execute();
     }
 
-    private void appendAll(List<ImportWorker.Line> lines) {
-        lines.forEach(l -> log.append(l.text(), l.kind()));
-    }
-
-    private void setBusy(boolean busy) {
+    /** Uma tarefa por vez: copiar no meio de um download levaria arquivos pela metade. */
+    private void setBusy(boolean busy, JButton busyButton, String text) {
         download.setEnabled(!busy);
-        download.setText(busy ? "Baixando…" : "Baixar");
+        copy.setEnabled(!busy);
+        changeUsb.setEnabled(!busy);
         links.setEnabled(!busy);
+        busyButton.setText(text);
         setCursor(busy ? Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR) : Cursor.getDefaultCursor());
     }
 
-    /** Fechar no meio do download: pergunta, e mata o spotdl junto (senão ele continua rodando sozinho). */
+    /** Fechar no meio de uma tarefa: pergunta, e mata o spotdl junto (senão ele continua rodando sozinho). */
     private void close() {
         if (running != null) {
             int answer = JOptionPane.showConfirmDialog(this,
-                    "Ainda está baixando. Sair mesmo assim?\nO que já terminou fica salvo; o resto é baixado da próxima vez.",
+                    "Ainda está trabalhando. Sair mesmo assim?\n"
+                            + "O que já terminou fica salvo; o resto é feito da próxima vez.",
                     "s2mp3", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE);
             if (answer != JOptionPane.YES_OPTION) {
                 return;
@@ -154,15 +257,11 @@ final class MainWindow extends JFrame {
         System.exit(0);
     }
 
-    private JScrollPane scroll(java.awt.Component content) {
+    private JScrollPane scroll(Component content) {
         JScrollPane pane = new JScrollPane(content);
         pane.setBorder(BorderFactory.createLineBorder(theme.selection()));
         pane.getViewport().setBackground(theme.darkBackground());
         return pane;
-    }
-
-    private JLabel label(String text, Font font) {
-        return label(text, font, theme.foreground());
     }
 
     private static JLabel label(String text, Font font, Color color) {

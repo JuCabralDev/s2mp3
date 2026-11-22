@@ -14,6 +14,11 @@ class LogLineTest {
         assertEquals(SUCCESS, LogLine.app("Pronto: 01 - Elis Regina - Aguas De Marco.mp3"));
     }
 
+    @Test
+    void fileCopiedToTheUsbIsSuccess() {
+        assertEquals(SUCCESS, LogLine.app("Copiado: Rock/01 - A - Um.mp3"));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
             "⚠ SUSPEITA: 02 - Banda - Dois.mp3",
@@ -31,7 +36,8 @@ class LogLineTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Buscando no Spotify: https://open.spotify.com/album/x", "Concluído: 1 baixadas, 0 falharam"})
+    @ValueSource(strings = {"Buscando no Spotify: https://open.spotify.com/album/x", "Concluído: 1 baixadas, 0 falharam",
+            "── [1/2] https://open.spotify.com/album/x"})
     void milestonesAreHeadings(String line) {
         assertEquals(HEADING, LogLine.app(line));
     }

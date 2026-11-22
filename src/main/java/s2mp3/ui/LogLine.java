@@ -22,10 +22,10 @@ public final class LogLine {
         if (lower.contains("falhou:") || line.startsWith("Erro")) {
             return Kind.ERROR;
         }
-        if (line.startsWith("Pronto:")) {
+        if (line.startsWith("Pronto:") || line.startsWith("Copiado:")) {
             return Kind.SUCCESS;
         }
-        if (line.startsWith("Buscando no Spotify") || line.startsWith("Concluído")) {
+        if (line.startsWith("Buscando no Spotify") || line.startsWith("Concluído") || line.startsWith("──")) {
             return Kind.HEADING;
         }
         return Kind.NORMAL;

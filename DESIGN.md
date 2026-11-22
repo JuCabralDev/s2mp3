@@ -109,6 +109,18 @@ e some quando não há nenhuma. A correção é manual: você cola o link certo 
 - FAT32. O caminho é escolhido uma vez (janela de seleção) e salvo na configuração.
 - "Copiar pro pendrive" copia **só os arquivos novos, em ordem numérica**, para que
   a ordem de gravação no pendrive (que muitos rádios usam) bata com a numeração.
+- O pendrive espelha a biblioteca (uma pasta por playlist/álbum). Só os `.mp3` vão;
+  manifesto e `suspeitas.txt` ficam de fora. Nada que só existe no pendrive é apagado.
+- Arquivo com tamanho diferente (cópia interrompida) é copiado de novo.
+- **Buraco:** se uma faixa chega depois das seguintes já estarem no pendrive (ex.: o 05,
+  que tinha falhado, chega depois do 06–08), tudo dali em diante é apagado e regravado
+  em ordem. Os arquivos apagados liberam um bloco contínuo de entradas no diretório
+  FAT32, e o Linux grava no primeiro espaço livre, então a ordem fica certa. Exceção:
+  um buraco antigo, de arquivo apagado à mão no pendrive, pode receber uma faixa fora
+  de ordem.
+- Antes de começar confere o espaço livre; cada arquivo é forçado para o disco
+  (`force`) e o log lembra de ejetar no fim.
+- O botão "Trocar pendrive" escolhe outra pasta; a escolha abre em `/run/media/<usuário>`.
 
 ## Interface
 
