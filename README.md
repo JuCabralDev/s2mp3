@@ -147,5 +147,14 @@ As decisões de projeto e as regras de cada parte estão no [DESIGN.md](DESIGN.m
 
 ## Aviso
 
-Projeto pessoal, para uso próprio. Baixar áudio do YouTube pode violar os termos de uso
-do YouTube e do Spotify. Use com o conteúdo que você tem direito de ouvir.
+Projeto pessoal e educacional, sem vínculo com o Spotify, o YouTube ou o spotdl. O s2mp3
+não quebra DRM nem hospeda música: ele só chama ferramentas de terceiros instaladas na sua
+máquina.
+
+Baixar áudio do YouTube pode violar os termos de uso do YouTube e do Spotify, e as músicas
+são protegidas por direito autoral. Use só para uso pessoal, com conteúdo que você tem
+direito de ouvir. Você é responsável pelo que baixa e por respeitar as leis do seu país.
+
+## Licença
+
+[MIT](LICENSE). O código pode ser usado, copiado e modificado livremente, sem garantia.
